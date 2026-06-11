@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLIENT
+  EMPLOYEE
+  ADMIN
+}
+
+enum AssetType {
+  Hardware
+  Software
+}
+
+enum AssetStatus {
+  Available
+  Assigned
+  Broken
+  Retired
+}
+
+enum TicketPriority {
+  Low
+  Medium
+  High
+  Critical
+}
+
+enum TicketStatus {
+  Open
+  InProgress
+  Resolved
+  Closed
+}
+
+model User {
+  id               String       @id @default(cuid())
+  name             String
+  email            String       @unique
+  passwordHash     String
+  role             Role         @default(CLIENT)
+  department       String?
+  createdAt        DateTime     @default(now())
+  
+  assignedAssets   Asset[]      @relation("AssignedAssets")
+  createdTickets   Ticket[]     @relation("ClientTickets")
+  assignedTickets  Ticket[]     @relation("EmployeeTickets")
+  comments         Comment[]
+  attachments      Attachment[]
+}
+
+model Asset {
+  id               String       @id @default(cuid())
+  name             String
+  type             AssetType
+  serialNumber     String       @unique
+  status           AssetStatus  @default(Available)
+  purchaseDate     DateTime
+  assignedToUserId String?
+  assignedToUser   User?        @relation("AssignedAssets", fields: [assignedToUserId], references: [id])
+  tickets          Ticket[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Ticket {
+  id                  String          @id @default(cuid())
+  title               String
+  description         String
+  priority            TicketPriority  @default(Medium)
+  status              TicketStatus    @default(Open)
+  slaDeadline         DateTime
+  clientId            String
+  client              User            @relation("ClientTickets", fields: [clientId], references: [id])
+  assignedEmployeeId  String?
+  assignedEmployee    User?           @relation("EmployeeTickets", fields: [assignedEmployeeId], references: [id])
+  assetId             String?
+  asset               Asset?          @relation(fields: [assetId], references: [id])
+  comments            Comment[]
+  attachments         Attachment[]
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Attachment {
+  id           String   @id @default(cuid())
+  url          String
+  filename     String
+  ticketId     String
+  ticket       Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+}
