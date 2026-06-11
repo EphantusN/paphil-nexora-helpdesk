@@ -4,24 +4,46 @@ import { auth } from "../../../../auth";
 
 const prisma = new PrismaClient();
 
-// PATCH means "Update an existing piece of data"
+// GET: Fetch a single ticket and its comments
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+
+  const ticket = await prisma.ticket.findUnique({
+    where: { id },
+    include: { 
+      client: true,
+      comments: {
+        include: { author: true },
+        orderBy: { createdAt: "asc" }
+      }
+    },
+  });
+
+  if (!ticket) {
+    return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ ticket, comments: ticket.comments });
+}
+
+// POST: Resolve the ticket
 export async function POST(
   request: Request,
-  context: { params: Promise<{ id: string }> } // Next.js 15 requires params to be a Promise!
+  context: { params: Promise<{ id: string }> }
 ) {
-  // 1. Security Check
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // 2. Get the ticket ID from the URL
   const { id } = await context.params;
 
-  // 3. Update the ticket in the database
   const updatedTicket = await prisma.ticket.update({
     where: { id: id },
-    data: { status: "Resolved" }, // We are hardcoding it to "Resolved" for simplicity!
+    data: { status: "Resolved" },
   });
 
   return NextResponse.json({ message: "Ticket resolved!", ticket: updatedTicket });
